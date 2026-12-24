@@ -254,13 +254,17 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
             cached_ep = self.cache.get(
                 content_id, season, episode, lang=self.title_language
             )
-            if cached_ep is None:
-                meta = await self._async_get_cinemeta_cached(
-                    "series", content_id, cinemeta_cycle_cache
-                )
-                cached_ep = _extract_series_episode_meta(
-                    meta, video_id=video_id, season=season, episode=episode
-                )
+            needs_tmdb = self.tmdb is not None and (
+                cached_ep is None or not cached_ep.get("tmdb_checked")
+            )
+            if cached_ep is None or needs_tmdb:
+                if cached_ep is None:
+                    meta = await self._async_get_cinemeta_cached(
+                        "series", content_id, cinemeta_cycle_cache
+                    )
+                    cached_ep = _extract_series_episode_meta(
+                        meta, video_id=video_id, season=season, episode=episode
+                    )
                 if self.tmdb is not None:
                     loc = await self.tmdb.async_get_localized_meta(
                         "series",
@@ -277,6 +281,9 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
                         cached_ep["thumbnail"] = loc["thumbnail"]
                     if not cached_ep.get("background") and loc.get("background"):
                         cached_ep["background"] = loc["background"]
+                    cached_ep["tmdb_checked"] = True
+                else:
+                    cached_ep["tmdb_checked"] = False
                 self.cache.set(
                     content_id, cached_ep, season, episode, lang=self.title_language
                 )
@@ -303,14 +310,18 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
         else:
             # Movies always use 16:9 background (or direct thumbnail if Nuvio gave one)
             cached_movie = self.cache.get(content_id, lang=self.title_language)
-            if cached_movie is None:
-                meta = await self._async_get_cinemeta_cached(
-                    "movie", content_id, cinemeta_cycle_cache
-                )
-                cached_movie = {
-                    "name": str(meta.get("name") or "") if meta else "",
-                    "background": (meta.get("background") if meta else None),
-                }
+            needs_tmdb = self.tmdb is not None and (
+                cached_movie is None or not cached_movie.get("tmdb_checked")
+            )
+            if cached_movie is None or needs_tmdb:
+                if cached_movie is None:
+                    meta = await self._async_get_cinemeta_cached(
+                        "movie", content_id, cinemeta_cycle_cache
+                    )
+                    cached_movie = {
+                        "name": str(meta.get("name") or "") if meta else "",
+                        "background": (meta.get("background") if meta else None),
+                    }
                 if self.tmdb is not None:
                     loc = await self.tmdb.async_get_localized_meta(
                         "movie", content_id, self.title_language
@@ -319,6 +330,9 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
                         cached_movie["localized_name"] = loc["name"]
                     if not cached_movie.get("background") and loc.get("background"):
                         cached_movie["background"] = loc["background"]
+                    cached_movie["tmdb_checked"] = True
+                else:
+                    cached_movie["tmdb_checked"] = False
                 self.cache.set(content_id, cached_movie, lang=self.title_language)
 
             if cached_movie.get("localized_name"):

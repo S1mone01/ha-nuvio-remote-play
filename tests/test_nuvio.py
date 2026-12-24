@@ -426,6 +426,37 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(item["episode_title"], "L'inverno sta arrivando")
         self.assertEqual(item["thumbnail"], "https://ep.metahub/got_1_1.jpg")
 
+        # Verify that a stale cache entry without TMDB gets upgraded once TMDB is enabled
+        cache.set(
+            "tt0944947",
+            {"series_name": "Game of Thrones", "episode_title": "Winter Is Coming", "tmdb_checked": False},
+            season=1,
+            episode=2,
+            lang="it-IT",
+        )
+        api.async_get_watch_progress = AsyncMock(
+            return_value=[
+                {
+                    "content_id": "tt0944947",
+                    "content_type": "series",
+                    "season": 1,
+                    "episode": 2,
+                    "updated_at": 200,
+                }
+            ]
+        )
+        tmdb.async_get_localized_meta = AsyncMock(
+            return_value={
+                "name": "Il Trono di Spade",
+                "episode_title": "La strada del re",
+                "background": None,
+                "thumbnail": None,
+            }
+        )
+        result2 = await coordinator._async_update_data()
+        item2 = result2.items_by_profile["p1"][0]
+        self.assertEqual(item2["episode_title"], "La strada del re")
+
 
 if __name__ == "__main__":
     unittest.main()
