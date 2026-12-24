@@ -10,6 +10,9 @@ DEFAULT_CINEMETA_URL = "https://v3-cinemeta.strem.io"
 DEFAULT_SCAN_INTERVAL = 300  # seconds
 MIN_SCAN_INTERVAL = 30
 MAX_SCAN_INTERVAL = 3600
+DEFAULT_MAX_ITEMS = 20
+MIN_MAX_ITEMS = 1
+MAX_MAX_ITEMS = 100
 
 # Config & data keys
 CONF_API_URL = "api_url"
@@ -18,6 +21,7 @@ CONF_EMAIL = "email"
 CONF_PASSWORD = "password"
 CONF_MEDIA_PLAYER = "media_player_entity_id"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_MAX_ITEMS = "max_items"
 CONF_ACCESS_TOKEN = "access_token"
 CONF_REFRESH_TOKEN = "refresh_token"
 CONF_EXPIRES_AT = "expires_at"

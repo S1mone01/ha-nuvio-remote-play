@@ -19,8 +19,10 @@ from .cache import MetadataCache
 from .const import (
     CONF_ACCESS_TOKEN,
     CONF_EXPIRES_AT,
+    CONF_MAX_ITEMS,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    DEFAULT_MAX_ITEMS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
@@ -80,6 +82,12 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
         self.cache = cache
         self._known_profile_ids: set[str] = set()
         self.active_profile_name: str | None = None
+        self.max_items = int(
+            config_entry.options.get(
+                CONF_MAX_ITEMS,
+                config_entry.data.get(CONF_MAX_ITEMS, DEFAULT_MAX_ITEMS),
+            )
+        )
 
     async def _async_ensure_valid_token(self, force_refresh: bool = False) -> str:
         """Return a valid access_token, refreshing via refresh_token if needed."""
@@ -161,6 +169,8 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
             )
 
             for raw_item in sorted_raw:
+                if len(resolved_items) >= self.max_items:
+                    break
                 if raw_item.get("completed") is True:
                     continue
                 resolved = await self._async_resolve_item(

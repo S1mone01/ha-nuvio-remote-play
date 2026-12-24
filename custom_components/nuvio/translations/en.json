@@ -10,7 +10,8 @@
           "api_key": "Supabase Publishable / Anon Key",
           "api_url": "Nuvio API URL",
           "media_player_entity_id": "Target Android TV (media_player)",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "max_items": "Max recent Continue Watching items"
         }
       },
       "reauth_confirm": {
@@ -37,7 +38,8 @@
         "title": "Nuvio Options",
         "data": {
           "media_player_entity_id": "Target Android TV (media_player)",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "max_items": "Max recent Continue Watching items"
         }
       }
     }

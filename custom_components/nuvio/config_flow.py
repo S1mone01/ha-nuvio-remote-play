@@ -33,15 +33,19 @@ from .const import (
     CONF_API_URL,
     CONF_EMAIL,
     CONF_EXPIRES_AT,
+    CONF_MAX_ITEMS,
     CONF_MEDIA_PLAYER,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
     DEFAULT_API_KEY,
     DEFAULT_API_URL,
+    DEFAULT_MAX_ITEMS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MAX_MAX_ITEMS,
     MAX_SCAN_INTERVAL,
+    MIN_MAX_ITEMS,
     MIN_SCAN_INTERVAL,
 )
 
@@ -77,6 +81,17 @@ def _build_user_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     max=MAX_SCAN_INTERVAL,
                     step=10,
                     unit_of_measurement="s",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            vol.Required(
+                CONF_MAX_ITEMS,
+                default=d.get(CONF_MAX_ITEMS, DEFAULT_MAX_ITEMS),
+            ): NumberSelector(
+                NumberSelectorConfig(
+                    min=MIN_MAX_ITEMS,
+                    max=MAX_MAX_ITEMS,
+                    step=1,
                     mode=NumberSelectorMode.BOX,
                 )
             ),
@@ -133,6 +148,7 @@ class NuvioConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_API_KEY: api_key,
                     CONF_MEDIA_PLAYER: user_input[CONF_MEDIA_PLAYER],
                     CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                    CONF_MAX_ITEMS: int(user_input[CONF_MAX_ITEMS]),
                     CONF_ACCESS_TOKEN: tokens.access_token,
                     CONF_REFRESH_TOKEN: tokens.refresh_token,
                     CONF_EXPIRES_AT: tokens.expires_at,
@@ -220,6 +236,7 @@ class NuvioOptionsFlow(OptionsFlow):
                 data={
                     CONF_MEDIA_PLAYER: user_input[CONF_MEDIA_PLAYER],
                     CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                    CONF_MAX_ITEMS: int(user_input[CONF_MAX_ITEMS]),
                 },
             )
 
@@ -230,6 +247,10 @@ class NuvioOptionsFlow(OptionsFlow):
         current_interval = self._config_entry.options.get(
             CONF_SCAN_INTERVAL,
             self._config_entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+        )
+        current_max_items = self._config_entry.options.get(
+            CONF_MAX_ITEMS,
+            self._config_entry.data.get(CONF_MAX_ITEMS, DEFAULT_MAX_ITEMS),
         )
 
         return self.async_show_form(
@@ -247,6 +268,16 @@ class NuvioOptionsFlow(OptionsFlow):
                             max=MAX_SCAN_INTERVAL,
                             step=10,
                             unit_of_measurement="s",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_MAX_ITEMS, default=current_max_items
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_MAX_ITEMS,
+                            max=MAX_MAX_ITEMS,
+                            step=1,
                             mode=NumberSelectorMode.BOX,
                         )
                     ),

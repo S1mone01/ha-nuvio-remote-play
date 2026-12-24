@@ -330,6 +330,40 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
         }
         self.assertEqual(set(p1_items[0].keys()), expected_keys)
 
+    async def test_max_items_limit(self) -> None:
+        hass = MagicMock()
+        hass.config_entries = MagicMock()
+        entry = sys.modules["homeassistant.config_entries"].ConfigEntry(
+            data={
+                "access_token": "tok",
+                "refresh_token": "ref",
+                "expires_at": 9999999999.0,
+                "max_items": 2,
+            }
+        )
+        api = MagicMock()
+        api.async_get_profiles = AsyncMock(
+            return_value=[{"id": "p1", "profile_index": 1, "name": "Simone"}]
+        )
+        api.async_get_watch_progress = AsyncMock(
+            return_value=[
+                {"content_id": "tt1", "content_type": "movie", "updated_at": 10},
+                {"content_id": "tt2", "content_type": "movie", "updated_at": 30},
+                {"content_id": "tt3", "content_type": "movie", "updated_at": 20},
+            ]
+        )
+        cinemeta = MagicMock()
+        cinemeta.async_get_meta = AsyncMock(return_value=None)
+        cache = nuvio_cache.MetadataCache(hass=None)
+
+        coordinator = nuvio_coord.NuvioDataUpdateCoordinator(
+            hass, entry, api=api, cinemeta=cinemeta, cache=cache
+        )
+        result = await coordinator._async_update_data()
+        items = result.items_by_profile["p1"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual([i["content_id"] for i in items], ["tt2", "tt3"])
+
 
 if __name__ == "__main__":
     unittest.main()
