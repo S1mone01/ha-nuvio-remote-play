@@ -14,7 +14,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import slugify
 
-from .api import CinemetaClient, NuvioApiClient, NuvioApiError, NuvioAuthError
+from .api import CinemetaClient, NuvioApiClient, NuvioApiError, NuvioAuthError, TmdbClient
 from .cache import MetadataCache
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -22,8 +22,10 @@ from .const import (
     CONF_MAX_ITEMS,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    CONF_TITLE_LANGUAGE,
     DEFAULT_MAX_ITEMS,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_TITLE_LANGUAGE,
     DOMAIN,
 )
 
@@ -62,6 +64,7 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
         api: NuvioApiClient,
         cinemeta: CinemetaClient,
         cache: MetadataCache,
+        tmdb: TmdbClient | None = None,
     ) -> None:
         """Initialize the coordinator."""
         scan_interval = int(
@@ -79,6 +82,7 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
         self.config_entry = config_entry
         self.api = api
         self.cinemeta = cinemeta
+        self.tmdb = tmdb
         self.cache = cache
         self._known_profile_ids: set[str] = set()
         self.active_profile_name: str | None = None
@@ -86,6 +90,12 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
             config_entry.options.get(
                 CONF_MAX_ITEMS,
                 config_entry.data.get(CONF_MAX_ITEMS, DEFAULT_MAX_ITEMS),
+            )
+        )
+        self.title_language = str(
+            config_entry.options.get(
+                CONF_TITLE_LANGUAGE,
+                config_entry.data.get(CONF_TITLE_LANGUAGE, DEFAULT_TITLE_LANGUAGE),
             )
         )
 
@@ -241,7 +251,9 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
         thumbnail: str | None = str(direct_thumb) if direct_thumb else None
 
         if content_type == "series":
-            cached_ep = self.cache.get(content_id, season, episode)
+            cached_ep = self.cache.get(
+                content_id, season, episode, lang=self.title_language
+            )
             if cached_ep is None:
                 meta = await self._async_get_cinemeta_cached(
                     "series", content_id, cinemeta_cycle_cache
@@ -249,11 +261,34 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
                 cached_ep = _extract_series_episode_meta(
                     meta, video_id=video_id, season=season, episode=episode
                 )
-                self.cache.set(content_id, cached_ep, season, episode)
+                if self.tmdb is not None:
+                    loc = await self.tmdb.async_get_localized_meta(
+                        "series",
+                        content_id,
+                        self.title_language,
+                        season=season,
+                        episode=episode,
+                    )
+                    if loc.get("name"):
+                        cached_ep["localized_name"] = loc["name"]
+                    if loc.get("episode_title"):
+                        cached_ep["localized_episode_title"] = loc["episode_title"]
+                    if not cached_ep.get("thumbnail") and loc.get("thumbnail"):
+                        cached_ep["thumbnail"] = loc["thumbnail"]
+                    if not cached_ep.get("background") and loc.get("background"):
+                        cached_ep["background"] = loc["background"]
+                self.cache.set(
+                    content_id, cached_ep, season, episode, lang=self.title_language
+                )
 
-            if not name and cached_ep.get("series_name"):
+            if cached_ep.get("localized_name"):
+                name = str(cached_ep["localized_name"])
+            elif not name and cached_ep.get("series_name"):
                 name = str(cached_ep["series_name"])
-            if not episode_title and cached_ep.get("episode_title"):
+
+            if cached_ep.get("localized_episode_title"):
+                episode_title = str(cached_ep["localized_episode_title"])
+            elif not episode_title and cached_ep.get("episode_title"):
                 episode_title = str(cached_ep["episode_title"])
 
             # Priority (b): Cinemeta episode thumbnail
@@ -267,20 +302,31 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
                 )
         else:
             # Movies always use 16:9 background (or direct thumbnail if Nuvio gave one)
-            if not thumbnail:
-                cached_movie = self.cache.get(content_id)
-                if cached_movie is None:
-                    meta = await self._async_get_cinemeta_cached(
-                        "movie", content_id, cinemeta_cycle_cache
+            cached_movie = self.cache.get(content_id, lang=self.title_language)
+            if cached_movie is None:
+                meta = await self._async_get_cinemeta_cached(
+                    "movie", content_id, cinemeta_cycle_cache
+                )
+                cached_movie = {
+                    "name": str(meta.get("name") or "") if meta else "",
+                    "background": (meta.get("background") if meta else None),
+                }
+                if self.tmdb is not None:
+                    loc = await self.tmdb.async_get_localized_meta(
+                        "movie", content_id, self.title_language
                     )
-                    cached_movie = {
-                        "name": str(meta.get("name") or "") if meta else "",
-                        "background": (meta.get("background") if meta else None),
-                    }
-                    self.cache.set(content_id, cached_movie)
+                    if loc.get("name"):
+                        cached_movie["localized_name"] = loc["name"]
+                    if not cached_movie.get("background") and loc.get("background"):
+                        cached_movie["background"] = loc["background"]
+                self.cache.set(content_id, cached_movie, lang=self.title_language)
 
-                if not name and cached_movie.get("name"):
-                    name = str(cached_movie["name"])
+            if cached_movie.get("localized_name"):
+                name = str(cached_movie["localized_name"])
+            elif not name and cached_movie.get("name"):
+                name = str(cached_movie["name"])
+
+            if not thumbnail:
                 thumbnail = (
                     cached_movie.get("background")
                     or (str(direct_bg) if direct_bg else None)

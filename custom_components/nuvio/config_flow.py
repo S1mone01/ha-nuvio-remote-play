@@ -21,6 +21,10 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -38,10 +42,13 @@ from .const import (
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    CONF_TITLE_LANGUAGE,
+    CONF_TMDB_API_KEY,
     DEFAULT_API_KEY,
     DEFAULT_API_URL,
     DEFAULT_MAX_ITEMS,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_TITLE_LANGUAGE,
     DOMAIN,
     MAX_MAX_ITEMS,
     MAX_SCAN_INTERVAL,
@@ -50,6 +57,15 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+LANGUAGE_OPTIONS = [
+    SelectOptionDict(value="it-IT", label="Italiano (it-IT)"),
+    SelectOptionDict(value="en-US", label="English (en-US)"),
+    SelectOptionDict(value="es-ES", label="Español (es-ES)"),
+    SelectOptionDict(value="fr-FR", label="Français (fr-FR)"),
+    SelectOptionDict(value="de-DE", label="Deutsch (de-DE)"),
+    SelectOptionDict(value="pt-PT", label="Português (pt-PT)"),
+]
 
 
 def _build_user_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
@@ -95,6 +111,19 @@ def _build_user_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     mode=NumberSelectorMode.BOX,
                 )
             ),
+            vol.Required(
+                CONF_TITLE_LANGUAGE,
+                default=d.get(CONF_TITLE_LANGUAGE, DEFAULT_TITLE_LANGUAGE),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=LANGUAGE_OPTIONS,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_TMDB_API_KEY,
+                default=d.get(CONF_TMDB_API_KEY, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
         }
     )
 
@@ -149,6 +178,8 @@ class NuvioConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_MEDIA_PLAYER: user_input[CONF_MEDIA_PLAYER],
                     CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
                     CONF_MAX_ITEMS: int(user_input[CONF_MAX_ITEMS]),
+                    CONF_TITLE_LANGUAGE: user_input[CONF_TITLE_LANGUAGE],
+                    CONF_TMDB_API_KEY: user_input.get(CONF_TMDB_API_KEY, "").strip(),
                     CONF_ACCESS_TOKEN: tokens.access_token,
                     CONF_REFRESH_TOKEN: tokens.refresh_token,
                     CONF_EXPIRES_AT: tokens.expires_at,
@@ -237,6 +268,8 @@ class NuvioOptionsFlow(OptionsFlow):
                     CONF_MEDIA_PLAYER: user_input[CONF_MEDIA_PLAYER],
                     CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
                     CONF_MAX_ITEMS: int(user_input[CONF_MAX_ITEMS]),
+                    CONF_TITLE_LANGUAGE: user_input[CONF_TITLE_LANGUAGE],
+                    CONF_TMDB_API_KEY: user_input.get(CONF_TMDB_API_KEY, "").strip(),
                 },
             )
 
@@ -251,6 +284,14 @@ class NuvioOptionsFlow(OptionsFlow):
         current_max_items = self._config_entry.options.get(
             CONF_MAX_ITEMS,
             self._config_entry.data.get(CONF_MAX_ITEMS, DEFAULT_MAX_ITEMS),
+        )
+        current_lang = self._config_entry.options.get(
+            CONF_TITLE_LANGUAGE,
+            self._config_entry.data.get(CONF_TITLE_LANGUAGE, DEFAULT_TITLE_LANGUAGE),
+        )
+        current_tmdb = self._config_entry.options.get(
+            CONF_TMDB_API_KEY,
+            self._config_entry.data.get(CONF_TMDB_API_KEY, ""),
         )
 
         return self.async_show_form(
@@ -281,6 +322,17 @@ class NuvioOptionsFlow(OptionsFlow):
                             mode=NumberSelectorMode.BOX,
                         )
                     ),
+                    vol.Required(
+                        CONF_TITLE_LANGUAGE, default=current_lang
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=LANGUAGE_OPTIONS,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_TMDB_API_KEY, default=current_tmdb
+                    ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
                 }
             ),
         )

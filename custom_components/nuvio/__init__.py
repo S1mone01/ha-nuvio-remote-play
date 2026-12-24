@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import CinemetaClient, NuvioApiClient
+from .api import CinemetaClient, NuvioApiClient, TmdbClient
 from .cache import MetadataCache
 from .const import (
     ATTR_CONTENT_ID,
@@ -26,6 +26,7 @@ from .const import (
     CONF_API_KEY,
     CONF_API_URL,
     CONF_MEDIA_PLAYER,
+    CONF_TMDB_API_KEY,
     DEFAULT_API_URL,
     DOMAIN,
     NUVIO_TV_COMPONENT,
@@ -103,9 +104,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     session = async_get_clientsession(hass)
     api_url = entry.data.get(CONF_API_URL, DEFAULT_API_URL)
     api_key = entry.data.get(CONF_API_KEY, "")
+    tmdb_key = entry.options.get(
+        CONF_TMDB_API_KEY, entry.data.get(CONF_TMDB_API_KEY, "")
+    )
 
     api_client = NuvioApiClient(session, api_url=api_url, api_key=api_key)
     cinemeta_client = CinemetaClient(session)
+    tmdb_client = TmdbClient(session, api_key=str(tmdb_key)) if tmdb_key else None
 
     cache = MetadataCache(hass)
     await cache.async_load()
@@ -116,6 +121,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         api=api_client,
         cinemeta=cinemeta_client,
         cache=cache,
+        tmdb=tmdb_client,
     )
     await coordinator.async_config_entry_first_refresh()
 

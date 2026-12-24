@@ -15,11 +15,12 @@ def make_cache_key(
     content_id: str,
     season: int | None = None,
     episode: int | None = None,
+    lang: str = "",
 ) -> str:
-    """Build a normalized cache key for content_id + season + episode."""
+    """Build a normalized cache key for content_id + season + episode + lang."""
     s = "" if season is None else str(season)
     e = "" if episode is None else str(episode)
-    return f"{content_id}|{s}|{e}"
+    return f"{content_id}|{s}|{e}|{lang}"
 
 
 class MetadataCache:
@@ -58,9 +59,10 @@ class MetadataCache:
         content_id: str,
         season: int | None = None,
         episode: int | None = None,
+        lang: str = "",
     ) -> dict[str, Any] | None:
         """Return cached entry if present and not expired."""
-        key = make_cache_key(content_id, season, episode)
+        key = make_cache_key(content_id, season, episode, lang)
         entry = self._data.get(key)
         if entry is None:
             return None
@@ -76,9 +78,10 @@ class MetadataCache:
         value: dict[str, Any],
         season: int | None = None,
         episode: int | None = None,
+        lang: str = "",
     ) -> None:
         """Store metadata entry in memory and mark cache dirty."""
-        key = make_cache_key(content_id, season, episode)
+        key = make_cache_key(content_id, season, episode, lang)
         self._data[key] = {**value, "ts": time.time()}
         self._dirty = True
 

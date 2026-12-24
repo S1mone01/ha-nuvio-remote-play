@@ -364,6 +364,68 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(items), 2)
         self.assertEqual([i["content_id"] for i in items], ["tt2", "tt3"])
 
+    async def test_localized_titles_with_tmdb(self) -> None:
+        hass = MagicMock()
+        hass.config_entries = MagicMock()
+        entry = sys.modules["homeassistant.config_entries"].ConfigEntry(
+            data={
+                "access_token": "tok",
+                "refresh_token": "ref",
+                "expires_at": 9999999999.0,
+                "title_language": "it-IT",
+            }
+        )
+        api = MagicMock()
+        api.async_get_profiles = AsyncMock(
+            return_value=[{"id": "p1", "profile_index": 1, "name": "Simone"}]
+        )
+        api.async_get_watch_progress = AsyncMock(
+            return_value=[
+                {
+                    "content_id": "tt0944947",
+                    "content_type": "series",
+                    "season": 1,
+                    "episode": 1,
+                    "updated_at": 100,
+                }
+            ]
+        )
+        cinemeta = MagicMock()
+        cinemeta.async_get_meta = AsyncMock(
+            return_value={
+                "name": "Game of Thrones",
+                "background": "https://img.metahub/got.jpg",
+                "videos": [
+                    {
+                        "id": "tt0944947:1:1",
+                        "season": 1,
+                        "episode": 1,
+                        "name": "Winter Is Coming",
+                        "thumbnail": "https://ep.metahub/got_1_1.jpg",
+                    }
+                ],
+            }
+        )
+        tmdb = MagicMock()
+        tmdb.async_get_localized_meta = AsyncMock(
+            return_value={
+                "name": "Il Trono di Spade",
+                "episode_title": "L'inverno sta arrivando",
+                "background": None,
+                "thumbnail": None,
+            }
+        )
+        cache = nuvio_cache.MetadataCache(hass=None)
+
+        coordinator = nuvio_coord.NuvioDataUpdateCoordinator(
+            hass, entry, api=api, cinemeta=cinemeta, cache=cache, tmdb=tmdb
+        )
+        result = await coordinator._async_update_data()
+        item = result.items_by_profile["p1"][0]
+        self.assertEqual(item["name"], "Il Trono di Spade")
+        self.assertEqual(item["episode_title"], "L'inverno sta arrivando")
+        self.assertEqual(item["thumbnail"], "https://ep.metahub/got_1_1.jpg")
+
 
 if __name__ == "__main__":
     unittest.main()

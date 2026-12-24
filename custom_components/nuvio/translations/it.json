@@ -11,7 +11,9 @@
           "api_url": "URL API Nuvio",
           "media_player_entity_id": "Android TV di destinazione (media_player)",
           "scan_interval": "Intervallo di polling (secondi)",
-          "max_items": "Numero massimo elementi recenti (Continua a guardare)"
+          "max_items": "Numero massimo elementi recenti (Continua a guardare)",
+          "title_language": "Lingua dei titoli",
+          "tmdb_api_key": "TMDB API Key / Token (opzionale, per titoli in italiano)"
         }
       },
       "reauth_confirm": {
@@ -39,7 +41,9 @@
         "data": {
           "media_player_entity_id": "Android TV di destinazione (media_player)",
           "scan_interval": "Intervallo di polling (secondi)",
-          "max_items": "Numero massimo elementi recenti (Continua a guardare)"
+          "max_items": "Numero massimo elementi recenti (Continua a guardare)",
+          "title_language": "Lingua dei titoli",
+          "tmdb_api_key": "TMDB API Key / Token (opzionale, per titoli in italiano)"
         }
       }
     }
