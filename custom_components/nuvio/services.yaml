@@ -1,0 +1,62 @@
+play_item:
+  name: Play Nuvio Item on Android TV
+  description: Launches Nuvio TV directly into the requested movie or episode via ADB.
+  fields:
+    content_id:
+      name: Content ID
+      description: Primary content identifier (e.g. IMDb ID like tt1396482).
+      required: true
+      example: "tt1396482"
+      selector:
+        text:
+    content_type:
+      name: Content Type
+      description: Media type (movie or series).
+      required: true
+      example: "series"
+      selector:
+        select:
+          options:
+            - "movie"
+            - "series"
+    video_id:
+      name: Video ID
+      description: Granular video identifier (e.g. tt1396482:1:4 for series, or IMDb ID for movies).
+      required: false
+      example: "tt1396482:1:4"
+      selector:
+        text:
+    name:
+      name: Title
+      description: Display title passed to Nuvio TV.
+      required: false
+      example: "Breaking Bad"
+      selector:
+        text:
+    season:
+      name: Season
+      description: Season number (for series).
+      required: false
+      example: 1
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: box
+    episode:
+      name: Episode
+      description: Episode number (for series).
+      required: false
+      example: 4
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+    entity_id:
+      name: Target TV Media Player
+      description: Android TV media_player entity_id (defaults to the TV selected in integration setup).
+      required: false
+      selector:
+        entity:
+          domain: media_player

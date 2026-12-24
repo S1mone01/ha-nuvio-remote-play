@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connetti a Nuvio Sync",
+        "description": "Inserisci le credenziali del tuo account Nuvio e seleziona la media_player Android TV di destinazione.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "api_key": "Supabase Publishable / Anon Key",
+          "api_url": "URL API Nuvio",
+          "media_player_entity_id": "Android TV di destinazione (media_player)",
+          "scan_interval": "Intervallo di polling (secondi)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Riautentica Nuvio",
+        "description": "La sessione Nuvio per {email} è scaduta. Inserisci nuovamente la password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Email, password o API key non validi.",
+      "cannot_connect": "Impossibile connettersi all'API Nuvio.",
+      "unknown": "Si è verificato un errore imprevisto."
+    },
+    "abort": {
+      "already_configured": "Questo account Nuvio è già configurato.",
+      "reauth_successful": "Riautenticazione completata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni Nuvio",
+        "data": {
+          "media_player_entity_id": "Android TV di destinazione (media_player)",
+          "scan_interval": "Intervallo di polling (secondi)"
+        }
+      }
+    }
+  }
+}

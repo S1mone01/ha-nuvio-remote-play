@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Nuvio Sync",
+        "description": "Enter your Nuvio account credentials and select the target Android TV media_player.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "api_key": "Supabase Publishable / Anon Key",
+          "api_url": "Nuvio API URL",
+          "media_player_entity_id": "Target Android TV (media_player)",
+          "scan_interval": "Polling interval (seconds)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Nuvio",
+        "description": "Your Nuvio session expired for {email}. Please re-enter your password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid email, password, or API key.",
+      "cannot_connect": "Unable to connect to Nuvio API.",
+      "unknown": "Unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This Nuvio account is already configured.",
+      "reauth_successful": "Reauthentication succeeded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nuvio Options",
+        "data": {
+          "media_player_entity_id": "Target Android TV (media_player)",
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    }
+  }
+}

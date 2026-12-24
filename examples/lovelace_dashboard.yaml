@@ -1,0 +1,51 @@
+# Esempio Dashboard Lovelace — Nuvio "Continua a guardare" (16:9) con selettore profilo
+#
+# Prerequisiti consigliati (via HACS Frontend):
+# - auto-entities (opzionale, o markdown/button-card)
+# - custom:button-card (per la griglia 16:9 cliccabile con titolo, episodio e barra progresso)
+#
+# Qui trovi due varianti:
+# 1) Selettore profilo nativo (`select.nuvio_active_profile`) + lista `custom:button-card` dinamica
+# 2) Scheda pure-core (senza card custom) basata su `entities` + `markdown`
+
+type: vertical-stack
+cards:
+  - type: entities
+    title: Nuvio Sync
+    entities:
+      - entity: select.nuvio_active_profile
+        name: Profilo attivo
+      - entity: sensor.nuvio_profiles
+        name: Profili rilevati
+
+  # Griglia dinamica per il profilo selezionato (richiede custom:button-card + card-mod o auto-entities)
+  # Esempio per un profilo specifico (es. `sensor.nuvio_continue_watching_simone`)
+  # oppure dinamico leggendo `select.nuvio_active_profile`:
+  - type: markdown
+    title: Continua a guardare
+    content: >
+      {% set active = states('select.nuvio_active_profile') %}
+      {% set profiles = state_attr('sensor.nuvio_profiles', 'profiles') or [] %}
+      {% set match = profiles | selectattr('name', 'eq', active) | list | first %}
+      {% set entity_id = match.entity_id if match else '' %}
+      {% set items = state_attr(entity_id, 'items') or [] %}
+      {% if items | length == 0 %}
+        Nessun contenuto in sospeso per **{{ active }}**.
+      {% else %}
+        {% for item in items %}
+        **{{ item.name }}**{% if item.content_type == 'series' %} — S{{ '%02d' | format(item.season or 0) }}E{{ '%02d' | format(item.episode or 0) }}{% if item.episode_title %} ({{ item.episode_title }}){% endif %}{% endif %} · {{ item.progress }}%
+        {% if item.thumbnail %}![thumb]({{ item.thumbnail }}){% endif %}
+        {% endfor %}
+      {% endif %}
+
+# Esempio pulsante singolo `custom:button-card` per avviare la riproduzione via `nuvio.play_item`:
+# tap_action:
+#   action: call-service
+#   service: nuvio.play_item
+#   data:
+#     content_id: "[[[ return entity.attributes.items[0].content_id ]]]"
+#     content_type: "[[[ return entity.attributes.items[0].content_type ]]]"
+#     video_id: "[[[ return entity.attributes.items[0].video_id ]]]"
+#     season: "[[[ return entity.attributes.items[0].season ]]]"
+#     episode: "[[[ return entity.attributes.items[0].episode ]]]"
+#     name: "[[[ return entity.attributes.items[0].name ]]]"

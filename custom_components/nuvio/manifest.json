@@ -1,0 +1,12 @@
+{
+  "domain": "nuvio",
+  "name": "Nuvio Sync & Remote",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/NuvioMedia/NuvioTV",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "1.0.0"
+}
