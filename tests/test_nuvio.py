@@ -219,9 +219,9 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
                         "updated_at": 300,
                     },
                     {
-                        "content_id": "tt0903747",
+                        "content_id": "tt0944947",
                         "content_type": "series",
-                        "video_id": "tt0903747:1:2",
+                        "video_id": "tt0944947:1:2",
                         "season": 1,
                         "episode": 2,
                         "position": 300,
@@ -276,6 +276,20 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
                         },
                     ],
                 }
+            if content_id == "tt0944947":
+                return {
+                    "name": "Game of Thrones",
+                    "background": "https://img.metahub/bg/tt0944947.jpg",
+                    "videos": [
+                        {
+                            "id": "tt0944947:1:2",
+                            "season": 1,
+                            "episode": 2,
+                            "name": "The Kingsroad",
+                            "thumbnail": None,
+                        },
+                    ],
+                }
             if content_id == "tt0133093":
                 return {
                     "name": "The Matrix",
@@ -296,7 +310,7 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
         hass.config_entries.async_update_entry.assert_called_once()
 
         # Cinemeta called only once per unique title across all items/profiles
-        self.assertEqual(cinemeta.async_get_meta.await_count, 2)
+        self.assertEqual(cinemeta.async_get_meta.await_count, 3)
 
         p1_items = result.items_by_profile["p1"]
         self.assertEqual(len(p1_items), 3)
@@ -305,8 +319,8 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p1_items[0]["episode_title"], "Pilot")
         self.assertEqual(p1_items[0]["progress"], 50.0)
         # Priority (c) fallback to series 16:9 background
-        self.assertEqual(p1_items[1]["thumbnail"], "https://img.metahub/bg/tt0903747.jpg")
-        self.assertEqual(p1_items[1]["episode_title"], "Cat's in the Bag...")
+        self.assertEqual(p1_items[1]["thumbnail"], "https://img.metahub/bg/tt0944947.jpg")
+        self.assertEqual(p1_items[1]["episode_title"], "The Kingsroad")
         # Movie uses 16:9 background
         self.assertEqual(p1_items[2]["thumbnail"], "https://img.metahub/bg/tt0133093.jpg")
         self.assertEqual(p1_items[2]["name"], "The Matrix")
@@ -456,6 +470,119 @@ class TestCoordinatorResolution(unittest.IsolatedAsyncioTestCase):
         result2 = await coordinator._async_update_data()
         item2 = result2.items_by_profile["p1"][0]
         self.assertEqual(item2["episode_title"], "La strada del re")
+
+    async def test_dedup_exclude_100_and_up_next(self) -> None:
+        hass = MagicMock()
+        hass.config_entries = MagicMock()
+        entry = sys.modules["homeassistant.config_entries"].ConfigEntry(
+            data={
+                "access_token": "tok",
+                "refresh_token": "ref",
+                "expires_at": 9999999999.0,
+            }
+        )
+        api = MagicMock()
+        api.async_get_profiles = AsyncMock(
+            return_value=[{"id": "p1", "profile_index": 1, "name": "Simone"}]
+        )
+        # 1) Series A: S01E02 at 100% (newest, updated_at=500) + S01E01 at 40% (older, updated_at=100)
+        #    -> Must dedup and advance to S01E03 (progress 0.0)!
+        # 2) Series B: S01E02 at 100% (last aired episode, updated_at=400) + S01E01 at 50% (older, updated_at=50)
+        #    -> Must be excluded completely (no fallback to S01E01)!
+        # 3) Movie C: at 100% -> Must be excluded!
+        api.async_get_watch_progress = AsyncMock(
+            return_value=[
+                {
+                    "content_id": "ttSeriesA",
+                    "content_type": "series",
+                    "season": 1,
+                    "episode": 2,
+                    "position": 1000,
+                    "duration": 1000,
+                    "updated_at": 500,
+                },
+                {
+                    "content_id": "ttSeriesA",
+                    "content_type": "series",
+                    "season": 1,
+                    "episode": 1,
+                    "position": 400,
+                    "duration": 1000,
+                    "updated_at": 100,
+                },
+                {
+                    "content_id": "ttSeriesB",
+                    "content_type": "series",
+                    "season": 1,
+                    "episode": 2,
+                    "position": 1000,
+                    "duration": 1000,
+                    "updated_at": 400,
+                },
+                {
+                    "content_id": "ttSeriesB",
+                    "content_type": "series",
+                    "season": 1,
+                    "episode": 1,
+                    "position": 500,
+                    "duration": 1000,
+                    "updated_at": 50,
+                },
+                {
+                    "content_id": "ttMovieC",
+                    "content_type": "movie",
+                    "position": 3600,
+                    "duration": 3600,
+                    "updated_at": 300,
+                },
+            ]
+        )
+        cinemeta = MagicMock()
+
+        async def fake_meta(content_type, content_id):
+            if content_id == "ttSeriesA":
+                return {
+                    "name": "Series A",
+                    "background": "https://bg/a.jpg",
+                    "videos": [
+                        {"id": "ttSeriesA:1:1", "season": 1, "episode": 1, "name": "Ep 1"},
+                        {"id": "ttSeriesA:1:2", "season": 1, "episode": 2, "name": "Ep 2"},
+                        {
+                            "id": "ttSeriesA:1:3",
+                            "season": 1,
+                            "episode": 3,
+                            "name": "Ep 3 Next",
+                            "thumbnail": "https://ep/a_1_3.jpg",
+                        },
+                    ],
+                }
+            if content_id == "ttSeriesB":
+                return {
+                    "name": "Series B",
+                    "background": "https://bg/b.jpg",
+                    "videos": [
+                        {"id": "ttSeriesB:1:1", "season": 1, "episode": 1, "name": "Ep 1"},
+                        {"id": "ttSeriesB:1:2", "season": 1, "episode": 2, "name": "Finale"},
+                    ],
+                }
+            return None
+
+        cinemeta.async_get_meta = AsyncMock(side_effect=fake_meta)
+        cache = nuvio_cache.MetadataCache(hass=None)
+
+        coordinator = nuvio_coord.NuvioDataUpdateCoordinator(
+            hass, entry, api=api, cinemeta=cinemeta, cache=cache
+        )
+        result = await coordinator._async_update_data()
+        items = result.items_by_profile["p1"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["content_id"], "ttSeriesA")
+        self.assertEqual(items[0]["season"], 1)
+        self.assertEqual(items[0]["episode"], 3)
+        self.assertEqual(items[0]["video_id"], "ttSeriesA:1:3")
+        self.assertEqual(items[0]["progress"], 0.0)
+        self.assertEqual(items[0]["episode_title"], "Ep 3 Next")
+        self.assertEqual(items[0]["thumbnail"], "https://ep/a_1_3.jpg")
 
 
 if __name__ == "__main__":

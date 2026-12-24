@@ -178,11 +178,15 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
                 reverse=True,
             )
 
+            seen_content_ids: set[str] = set()
             for raw_item in sorted_raw:
                 if len(resolved_items) >= self.max_items:
                     break
-                if raw_item.get("completed") is True:
+                content_id = str(raw_item.get("content_id") or "").strip()
+                if not content_id or content_id in seen_content_ids:
                     continue
+                seen_content_ids.add(content_id)
+
                 resolved = await self._async_resolve_item(
                     raw_item, profile.profile_id, cinemeta_cycle_cache
                 )
@@ -234,18 +238,39 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
             else:
                 video_id = content_id
 
+        progress = _compute_progress(raw)
+        is_completed = raw.get("completed") is True or progress >= 100.0
+
+        if is_completed:
+            if content_type != "series":
+                return None
+            meta = await self._async_get_cinemeta_cached(
+                "series", content_id, cinemeta_cycle_cache
+            )
+            next_ep = _find_next_episode(meta, season=season, episode=episode)
+            if next_ep is None:
+                return None
+            season = next_ep["season"]
+            episode = next_ep["episode"]
+            video_id = next_ep["video_id"] or f"{content_id}:{season}:{episode}"
+            progress = 0.0
+            direct_thumb = None
+            episode_title = ""
+
         name = str(raw.get("name") or raw.get("title") or "").strip()
-        episode_title = str(
-            raw.get("episode_title") or raw.get("episode_name") or ""
-        ).strip()
+        if not is_completed:
+            episode_title = str(
+                raw.get("episode_title") or raw.get("episode_name") or ""
+            ).strip()
 
         # Priority (a): Direct thumbnail from Nuvio watch progress
-        direct_thumb = (
-            raw.get("thumbnail")
-            or raw.get("episode_thumbnail")
-            or raw.get("still")
-            or None
-        )
+        if not is_completed:
+            direct_thumb = (
+                raw.get("thumbnail")
+                or raw.get("episode_thumbnail")
+                or raw.get("still")
+                or None
+            )
         direct_bg = raw.get("background") or None
 
         thumbnail: str | None = str(direct_thumb) if direct_thumb else None
@@ -345,8 +370,6 @@ class NuvioDataUpdateCoordinator(DataUpdateCoordinator[NuvioCoordinatorData]):
                     cached_movie.get("background")
                     or (str(direct_bg) if direct_bg else None)
                 )
-
-        progress = _compute_progress(raw)
 
         return {
             "content_id": content_id,
@@ -453,6 +476,36 @@ def _extract_series_episode_meta(
         "thumbnail": ep_thumbnail,
         "episode_title": ep_title,
     }
+
+
+def _find_next_episode(
+    meta: dict[str, Any] | None,
+    *,
+    season: int | None,
+    episode: int | None,
+) -> dict[str, Any] | None:
+    """Find the next episode after (season, episode) in Cinemeta videos."""
+    if not meta or season is None or episode is None:
+        return None
+    videos = meta.get("videos")
+    if not isinstance(videos, list):
+        return None
+
+    ordered: list[tuple[int, int, str]] = []
+    for video in videos:
+        if not isinstance(video, dict):
+            continue
+        v_s = _safe_int(video.get("season"))
+        v_e = _safe_int(video.get("episode"))
+        if v_s is None or v_e is None or v_s < 1 or v_e < 1:
+            continue
+        ordered.append((v_s, v_e, str(video.get("id") or "")))
+
+    ordered.sort(key=lambda item: (item[0], item[1]))
+    for v_s, v_e, v_id in ordered:
+        if (v_s, v_e) > (season, episode):
+            return {"season": v_s, "episode": v_e, "video_id": v_id}
+    return None
 
 
 def _compute_progress(raw: dict[str, Any]) -> float:
