@@ -37,6 +37,7 @@ from .const import (
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    DEFAULT_API_KEY,
     DEFAULT_API_URL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -58,9 +59,9 @@ def _build_user_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Required(CONF_PASSWORD): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
             ),
-            vol.Optional(CONF_API_KEY, default=d.get(CONF_API_KEY, "")): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
+            vol.Optional(
+                CONF_API_KEY, default=d.get(CONF_API_KEY, DEFAULT_API_KEY)
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Required(
                 CONF_API_URL, default=d.get(CONF_API_URL, DEFAULT_API_URL)
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),

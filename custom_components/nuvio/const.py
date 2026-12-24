@@ -5,6 +5,7 @@ from __future__ import annotations
 DOMAIN = "nuvio"
 
 DEFAULT_API_URL = "https://api.nuvio.tv"
+DEFAULT_API_KEY = "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN"
 DEFAULT_CINEMETA_URL = "https://v3-cinemeta.strem.io"
 DEFAULT_SCAN_INTERVAL = 300  # seconds
 MIN_SCAN_INTERVAL = 30
